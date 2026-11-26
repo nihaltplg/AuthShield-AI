@@ -1,0 +1,18 @@
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="{{ url_for('dashboard.overview') }}">
+    <span class="brand-mark">A</span>
+    <span><strong>AuthShield</strong><small>AI Security</small></span>
+  </a>
+  <nav class="nav-list">
+    <a class="nav-item {% if request.endpoint == 'dashboard.overview' %}active{% endif %}" href="{{ url_for('dashboard.overview') }}"><span>▦</span>Genel Bakış</a>
+    <a class="nav-item {% if request.endpoint == 'dashboard.live_events' %}active{% endif %}" href="{{ url_for('dashboard.live_events') }}"><span>◉</span>Canlı Olaylar</a>
+    <a class="nav-item {% if request.endpoint == 'dashboard.integrations' %}active{% endif %}" href="{{ url_for('dashboard.integrations') }}"><span>⌁</span>Entegrasyonlar</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='alarms') }}"><span>△</span>Alarmlar</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='reports') }}"><span>▥</span>Analiz ve Raporlar</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='ip-management') }}"><span>◎</span>IP Yönetimi</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='rules') }}"><span>⚙</span>Kurallar</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='ai-model') }}"><span>✦</span>Yapay Zekâ Modeli</a>
+    <a class="nav-item" href="{{ url_for('dashboard.coming_soon', page_name='settings') }}"><span>⌘</span>Sistem Ayarları</a>
+  </nav>
+  <div class="sidebar-status"><span class="status-dot"></span><div><strong>Sistem Durumu</strong><small>Çevrimiçi</small></div></div>
+</aside>

@@ -1,0 +1,131 @@
+import re
+
+from app import db
+from app.models import LoginEvent, User
+
+
+def csrf_token(client, path):
+    response = client.get(path)
+    match = re.search(rb'name="csrf_token" type="hidden" value="([^"]+)"', response.data)
+    return match.group(1).decode() if match else None
+
+
+def login(client, username, password):
+    return client.post("/login", data={"username": username, "password": password})
+
+
+def test_new_user_registration(client, app):
+    response = client.post("/register", data={"username": "newuser", "password": "Password123", "confirm_password": "Password123"})
+    assert response.status_code == 302
+    with app.app_context():
+        assert User.query.filter_by(username="newuser").first() is not None
+
+
+def test_duplicate_username(client, app):
+    client.post("/register", data={"username": "repeat", "password": "Password123", "confirm_password": "Password123"})
+    response = client.post("/register", data={"username": "repeat", "password": "Password456", "confirm_password": "Password456"})
+    assert b"Bu kullan\xc4\xb1c\xc4\xb1 ad\xc4\xb1 zaten kullan\xc4\xb1l\xc4\xb1yor" in response.data
+
+
+def test_successful_login(client, user):
+    response = login(client, "normaluser", "StrongPass123")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/")
+
+
+def test_wrong_password_login(client, user):
+    response = login(client, "normaluser", "WrongPassword")
+    assert b"Kullan\xc4\xb1c\xc4\xb1 ad\xc4\xb1 veya parola hatal\xc4\xb1" in response.data
+
+
+def test_unknown_user_login(client):
+    response = login(client, "notregistered", "Password123")
+    assert b"Kullan\xc4\xb1c\xc4\xb1 ad\xc4\xb1 veya parola hatal\xc4\xb1" in response.data
+
+
+def test_successful_login_recorded(client, app, user):
+    login(client, "normaluser", "StrongPass123")
+    with app.app_context():
+        event = LoginEvent.query.filter_by(username="normaluser").first()
+        assert event is not None
+        assert event.success is True
+
+
+def test_failed_login_recorded(client, app, user):
+    login(client, "normaluser", "WrongPassword")
+    with app.app_context():
+        event = LoginEvent.query.filter_by(username="normaluser").first()
+        assert event is not None
+        assert event.success is False
+
+
+def test_password_is_hashed(client, app):
+    client.post("/register", data={"username": "hashed", "password": "Password123", "confirm_password": "Password123"})
+    with app.app_context():
+        item = User.query.filter_by(username="hashed").first()
+        assert item.password_hash != "Password123"
+        assert item.password_hash.startswith("scrypt:")
+
+
+def test_normal_user_cannot_access_admin(client, user):
+    login(client, "normaluser", "StrongPass123")
+    assert client.get("/events").status_code == 403
+
+
+def test_unauthenticated_api_is_denied(client):
+    response = client.get("/api/events")
+    assert response.status_code == 401
+
+
+def test_dashboard_statistics(client, app, user):
+    login(client, "normaluser", "StrongPass123")
+    client.get("/logout")
+    login(client, "normaluser", "WrongPassword")
+    client.get("/logout")
+    login(client, "unknown", "WrongPassword")
+    with app.app_context():
+        total = db.session.query(LoginEvent).count()
+        successful = db.session.query(LoginEvent).filter_by(success=True).count()
+        failed = db.session.query(LoginEvent).filter_by(success=False).count()
+        assert total == 3
+        assert successful == 1
+        assert failed == 2
+
+
+def test_file_sqlite_persistence(tmp_path):
+    from app import create_app, db
+    database = tmp_path / "persistence.sqlite"
+    app = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{database}",
+        "WTF_CSRF_ENABLED": True,
+        "SECRET_KEY": "persistence-test-secret",
+    })
+    with app.app_context():
+        db.drop_all()
+        db.create_all()
+        user = User(username="persistentuser", role="user")
+        user.set_password("Persistent123")
+        db.session.add(user)
+        db.session.commit()
+
+    second_app = create_app({
+        "TESTING": True,
+        "SQLALCHEMY_DATABASE_URI": f"sqlite:///{database}",
+        "WTF_CSRF_ENABLED": True,
+        "SECRET_KEY": "persistence-test-secret",
+    })
+    with second_app.app_context():
+        found = User.query.filter_by(username="persistentuser").first()
+        assert found is not None
+        assert found.check_password("Persistent123")
+
+
+def test_csrf_protection():
+    from app import create_app, db
+    app = create_app({"TESTING": True, "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:", "WTF_CSRF_ENABLED": True, "SECRET_KEY": "csrf-test-secret"})
+    with app.app_context():
+        db.create_all()
+    client = app.test_client()
+    response = client.post("/register", data={"username": "csrfuser", "password": "Password123", "confirm_password": "Password123"})
+    assert response.status_code == 400
