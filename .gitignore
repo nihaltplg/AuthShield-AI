@@ -43,3 +43,13 @@ data/raw/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Only reviewed, signed sample artifacts are distributable.
+/release/*
+!/release/brute_force_rf.joblib
+!/release/model-metadata.json
+!/release/model-evaluation.json
+!/release/model-public.pem
+!/release/manifest.json
+!/release/manifest.sig
+!/release/sample.sqlite3
