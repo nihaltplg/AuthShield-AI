@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Sistem Ayarları - AuthShield AI{% endblock %}
+{% block body %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">
+{% set page_title = 'Sistem Ayarları' %}{% include '_header.html' %}
+<section class="page-body soc-stack">
+  {% include '_flash.html' %}
+  <div class="soc-grid two-columns">
+    <article class="card soc-panel">
+      <h2>Hesap ve şirket</h2>
+      <dl class="soc-details">
+        <div><dt>Kullanıcı adı</dt><dd>{{ current_user.username }}</dd></div>
+        <div><dt>Şirket</dt><dd>{{ current_user.organization.name }}</dd></div>
+        <div><dt>Rol</dt><dd>Şirket yöneticisi</dd></div>
+      </dl>
+      <form method="post" action="{{ url_for('dashboard.settings') }}" class="settings-form">
+        {{ form.hidden_tag() }}
+        {% for field, autocomplete in [(form.full_name, 'name'), (form.email, 'email')] %}
+          <label>{{ field.label.text }}{{ field(class='form-control', autocomplete=autocomplete) }}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </label>
+        {% endfor %}
+        {{ form.submit(class='btn-primary') }}
+      </form>
+    </article>
+    <article class="card soc-panel">
+      <h2>Parola değiştir</h2>
+      <p class="muted">Yeni parola en az 8 karakter olmalı. Değişiklikten sonra tüm oturumlarda yeniden giriş gerekir.</p>
+      <form method="post" action="{{ url_for('dashboard.change_password') }}" class="settings-form">
+        {{ password_form.hidden_tag() }}
+        {% for field in (password_form.current_password, password_form.new_password, password_form.confirm_password) %}
+          <label>{{ field.label.text }}{{ field(class='form-control', autocomplete='current-password' if loop.first else 'new-password', maxlength=255, required=true) }}
+            {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+          </label>
+        {% endfor %}
+        {{ password_form.submit(class='btn-primary') }}
+      </form>
+    </article>
+  </div>
+  <div class="soc-grid two-columns">
+    <article class="card soc-panel">
+      <h2>Güvenlik</h2>
+      <dl class="soc-details">
+        <div><dt>Yönetici oturumu</dt><dd>Açık</dd></div>
+        <div><dt>CSRF koruması</dt><dd>{{ 'Etkin' if csrf_enabled else 'Kapalı' }}</dd></div>
+        <div><dt>Yalnız HTTPS oturum çerezi</dt><dd>{{ 'Etkin' if session_cookie_secure else 'Kapalı' }}</dd></div>
+      </dl>
+    </article>
+    <article class="card soc-panel">
+      <h2>Sistem durumu</h2>
+      <dl class="soc-details">
+        <div><dt>Veritabanı</dt><dd>{{ database_status }}</dd></div>
+        <div><dt>Random Forest</dt><dd>{{ 'Hazır' if model_available else 'Model bulunamadı' }}</dd></div>
+        <div><dt>Entegrasyonlar</dt><dd>{{ active_application_count }} etkin / {{ application_count }} toplam</dd></div>
+        <div><dt>Olay almış etkin uygulama</dt><dd>{{ connected_application_count }}</dd></div>
+        {% if app_version %}<div><dt>Sürüm</dt><dd>{{ app_version }}</dd></div>{% endif %}
+      </dl>
+    </article>
+  </div>
+</section></main></div>
+{% endblock %}

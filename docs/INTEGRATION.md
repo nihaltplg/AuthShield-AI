@@ -10,7 +10,7 @@ Authorization: Bearer <UYGULAMA_API_ANAHTARI>
 Content-Type: application/json
 ```
 
-Yerel AuthShield sunucusu için tam adres `http://127.0.0.1:5000/api/v1/events/login`. Şirket uygulaması farklı bir sunucudaysa, o sunucudan erişilebilen **AuthShield HTTPS adresini** kullanın. `127.0.0.1` her zaman çağrıyı yapan makineyi gösterir.
+Yerel AuthShield sunucusu için panelin çalıştığı adresi ve portu kullanın. Ekip sürümü 5001 üzerinde çalışıyorsa tam adres `http://127.0.0.1:5001/api/v1/events/login` olur. Şirket uygulaması farklı bir sunucudaysa, o sunucudan erişilebilen **AuthShield HTTPS adresini** kullanın. `127.0.0.1` her zaman çağrıyı yapan makineyi gösterir.
 
 ```json
 {
@@ -112,3 +112,11 @@ result, retry_after = send_event(payload)
 | `5xx` | Sunucu hatası. Aynı `event_id` ile sınırlı yeniden deneme yapın. |
 
 `event_id` göndermeyen eski istemciler dört alanı kullanmaya devam edebilir. Kimlik olmadan başarıyla kabul edilen her istek ayrı bir kayıt oluşturur.
+
+## Giriş öncesi geçici IP kararı
+
+İstemci backend’i kendi giriş denetiminden önce AuthShield’ın aynı hizmet adresinde `POST /api/v1/ip-blocks/check` çağrısı yapabilir. Olay alımında kullanılan uygulama anahtarını Bearer başlığında taşıyın ve IP adresini güvenilen bağlantı bilgisinden alın. İstek gövdesi yalnızca `{"ip_address":"192.0.2.10"}` biçimindedir. Cevapta `blocked` boolean, `expires_at` UTC ISO 8601 zamanı veya `null` olur. Sorgu uygulama başına dakikada 120 istekle sınırlıdır.
+
+Yalnızca geçerli ve süresi dolmamış `blocked: true` sonucunda girişi geçici olarak reddedin. Zaman aşımı, beklenmeyen yanıt, 401, 429 ve servis kesintilerinde kısa beklemeden sonra uygulamanın kendi parola denetimini ve mevcut güvenlik kontrollerini çalıştırın. Proxy tarafından doğrulanmayan bir istemci IP başlığına güvenmeyin. AuthShield kararıyla reddedilen isteği yanlış parola olayı olarak göndermeyin. Normal giriş sonuçları için mevcut olay sözleşmesi geçerlidir.
+
+Yerel demo bu politikayı bir saniyelik sorgu zaman aşımıyla uygular ve doğrulanmış aktif kararda HTTP 403 döndürür. Demo ve AuthShield için farklı yerel portlar gerekir. Yerel uçtan uca testte demo, geçerli bir manuel kararda girişi reddetti ve AuthShield kesintisinde kendi parola denetimine döndü.

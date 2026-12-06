@@ -261,5 +261,5 @@ def test_dashboard_hour_bins_and_connection_status(client, monkeypatch):
     assert after["success_series"][-1] == 1
     assert after["recent"][0]["timestamp"] == "02.01.2025 13:05:00"
     assert after["connected_apps"] == 1
-    assert after["ingestion_status"] == "Olay alındı"
+    assert after["ingestion_status"] == "Veri alınıyor"
     assert after["database_status"] == "Çevrimiçi"

@@ -32,3 +32,20 @@ class IntegrationForm(FlaskForm):
     name = StringField("Uygulama adı", validators=[DataRequired("Uygulama adı gereklidir."), Length(min=2, max=160)])
     domain = StringField("Web sitesi adresi", validators=[DataRequired("Web sitesi adresi gereklidir."), Length(min=8, max=255)])
     submit = SubmitField("Uygulamayı Ekle")
+
+
+class ProfileSettingsForm(FlaskForm):
+    full_name = StringField("Ad ve soyad", validators=[DataRequired(), Length(min=2, max=160)])
+    email = StringField("E-posta adresi", validators=[DataRequired(), Email(), Length(max=255)])
+    submit = SubmitField("Hesap bilgilerini kaydet")
+
+
+class PasswordChangeForm(FlaskForm):
+    current_password = PasswordField("Mevcut parola", validators=[DataRequired(), Length(max=255)])
+    new_password = PasswordField("Yeni parola", validators=[
+        DataRequired(), Length(min=8, max=255, message="Parola 8–255 karakter arasında olmalıdır.")
+    ])
+    confirm_password = PasswordField("Yeni parola tekrar", validators=[
+        DataRequired(), EqualTo("new_password", message="Parolalar eşleşmiyor.")
+    ])
+    submit = SubmitField("Parolayı değiştir")

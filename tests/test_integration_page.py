@@ -70,23 +70,20 @@ def test_integration_status_requires_admin_in_own_company(app):
 
 
 @pytest.mark.parametrize(("configured", "expected"), [
-    ("", "http://127.0.0.1:5000/api/v1/events/login"),
+    ("", "http://soc.internal:5001/api/v1/events/login"),
     ("https://soc.example.com/", "https://soc.example.com/api/v1/events/login"),
     ("https://soc.example.com/api/v1/events/login", "https://soc.example.com/api/v1/events/login"),
 ])
-def test_public_endpoint_and_setup_guide(configured, expected, monkeypatch):
+def test_public_endpoint_uses_configured_address(configured, expected, monkeypatch):
     monkeypatch.setenv("AUTHSHIELD_PUBLIC_API_URL", configured)
-    settings = config("sqlite:///:memory:") | {"SERVER_NAME": "untrusted.example"}
+    settings = config("sqlite:///:memory:") | {"SERVER_NAME": "soc.internal:5001"}
     client = create_app(settings).test_client()
     register(client)
     login(client)
     page = client.get("/integrations").get_data(as_text=True)
     assert f'id="integration-endpoint">{expected}</code>' in page
-    assert f"POST {expected}" in page
     assert 'data-copy="integration-endpoint"' in page
-    assert "Authorization: Bearer" in page
-    assert "Environment Variables" in page
-    assert "timeout=(2, 4)" in page
+    assert "setup-guide" not in page
 
 
 def test_configured_endpoint_rejects_url_credentials(monkeypatch):

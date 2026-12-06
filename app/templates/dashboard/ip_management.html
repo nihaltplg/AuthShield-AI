@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% from 'dashboard/_metrics.html' import metric %}
+{% block title %}IP Yönetimi - AuthShield AI{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{% block body %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">
+{% set page_title = 'IP Yönetimi' %}{% include '_header.html' %}
+<section class="page-body soc-stack">
+  <div class="metrics-grid soc-metrics">
+    {{ metric('İzlenen IP', watching, '◎') }}
+    {{ metric('Aktif geçici karar', active_blocks, '!', 'warning') }}
+    {{ metric('Engel listesindeki IP', blocklisted, '◇') }}
+    {{ metric('Toplam kayıt', entries|length, '≡', 'primary') }}
+  </div>
+  <article class="card soc-panel">
+    <h2>IP kaydı ekle</h2>
+    <form id="ipForm" class="soc-controls" data-url="{{ url_for('dashboard.add_managed_ip') }}">
+      <label>IP adresi<input class="form-control" required name="ip_address" maxlength="45"></label>
+      <label>Kayıt türü<select class="form-control" name="action"><option value="watch">İzleme</option><option value="blocklist">Engel listesi kaydı</option></select></label>
+      <label>Açıklama<input class="form-control" name="reason" maxlength="500"></label>
+      <button class="btn-primary">Kaydet</button>
+    </form>
+    <p class="muted">Engel listesi yalnızca kayıt tutar. Ağ engellemesi uygulanmaz.</p>
+    <p id="ipFeedback" role="status"></p>
+  </article>
+  <article class="card soc-panel">
+    <h2>Manuel geçici engel kararı</h2>
+    <p class="muted">Kararı müşteri uygulaması kendi giriş akışında sorgular ve uygular. Uygulama sonucu bu panelde doğrulanmıyor.</p>
+    {% if applications %}
+    <form id="manualBlock" class="soc-controls">
+      <label>Uygulama<select class="form-control" name="application" required>
+        {% for application in applications %}<option value="{{ url_for('dashboard.create_temporary_block', application_id=application.id) }}">{{ application.name }}</option>{% endfor %}
+      </select></label>
+      <label>IP adresi<input class="form-control" name="ip_address" maxlength="45" required></label>
+      <label>Gerekçe<input class="form-control" name="reason" maxlength="500" required></label>
+      <label>Süre (saniye)<input class="form-control" type="number" name="duration_seconds" min="{{ min_block_seconds }}" max="{{ max_block_seconds }}" value="{{ default_block_seconds }}" required></label>
+      <button class="btn-primary">Karar oluştur</button>
+    </form>
+    {% else %}<p class="muted">Etkin bir uygulama entegrasyonu gerekli.</p>{% endif %}
+    <p id="blockFeedback" role="status"></p>
+  </article>
+  <article class="card soc-panel">
+    <h2>Otomatik engelleme</h2>
+    {% for application in applications %}
+    {% set policy = policies.get(application.id) %}
+    <form class="soc-controls block-policy" data-url="{{ url_for('dashboard.save_block_policy', application_id=application.id) }}">
+      <label>{{ application.name }}<select class="form-control" name="enabled">
+        <option value="false" {% if not policy or not policy.enabled %}selected{% endif %}>Kapalı</option>
+        <option value="true" {% if policy and policy.enabled %}selected{% endif %}>Etkin</option>
+      </select></label>
+      <label>Süre (saniye)<input class="form-control" type="number" name="duration_seconds" min="{{ min_block_seconds }}" max="{{ max_block_seconds }}" value="{{ policy.duration_seconds if policy else default_block_seconds }}" required></label>
+      <button class="btn-primary">Ayarı kaydet</button>
+      <span class="policy-feedback muted" role="status"></span>
+    </form>
+    {% else %}<p class="muted">Etkin bir uygulama entegrasyonu gerekli.</p>{% endfor %}
+  </article>
+  <article class="card table-card">
+    <div class="card-heading"><h2>Geçici engel kararları</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Uygulama</th><th>IP</th><th>Kaynak ve gerekçe</th><th>Başlangıç (TRT)</th><th>Bitiş (TRT)</th><th>Karar durumu</th><th>İşlem</th></tr></thead>
+      <tbody>
+      {% for block, application_name, application_active in history.items %}
+      {% set active = application_active and not block.revoked_at and block.starts_at <= now < block.expires_at %}
+        <tr>
+          <td>{{ application_name }}</td><td>{{ block.ip_address }}</td>
+          <td><strong>{{ 'Otomatik' if block.source == 'auto' else 'Manuel' }}</strong><div>{{ block.reason }}</div></td>
+          <td>{{ block.starts_at|trdatetime }}</td><td>{{ block.expires_at|trdatetime }}</td>
+          <td>{% if active %}<span class="badge badge-warning">Karar etkin</span>
+            <div data-block-expiry="{{ block.expires_at.isoformat() }}Z">{{ ((block.expires_at - now).total_seconds()|int) }} sn</div>
+            {% elif block.revoked_at %}Kaldırıldı{% elif not application_active %}Uygulama devre dışı{% else %}Süre doldu{% endif %}</td>
+          <td>{% if active %}<button class="btn-secondary block-revoke" type="button" data-url="{{ url_for('dashboard.revoke_temporary_block', block_id=block.id) }}">Engeli kaldır</button>{% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="7"><div class="empty-state">Geçici engel kararı yok.</div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% if history.has_prev or history.has_next %}
+    <nav class="pagination" aria-label="Geçici engel sayfaları">
+      {% if history.has_prev %}<a class="btn-secondary" href="{{ url_for('dashboard.ip_management', page=history.prev_num) }}">Önceki</a>{% endif %}
+      <span>{{ history.page }} / {{ history.pages }}</span>
+      {% if history.has_next %}<a class="btn-secondary" href="{{ url_for('dashboard.ip_management', page=history.next_num) }}">Sonraki</a>{% endif %}
+    </nav>
+    {% endif %}
+  </article>
+  <article class="card table-card">
+    <div class="card-heading"><h2>Şirket IP kayıtları</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>IP adresi</th><th>Kayıt türü</th><th>Açıklama</th><th>Kayıt durumu</th><th>İşlem</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td>{{ entry.ip_address }}</td><td>{{ 'Engel listesi kaydı' if entry.action == 'blocklist' else 'İzleme' }}</td>
+            <td>{{ entry.reason or '—' }}</td>
+            <td><span class="badge {{ 'success' if entry.is_active else 'badge-neutral' }}">{{ 'Etkin' if entry.is_active else 'Devre dışı' }}</span></td>
+            <td><button class="btn-secondary ip-toggle" type="button" data-url="{{ url_for('dashboard.update_managed_ip', entry_id=entry.id) }}" data-active="{{ 'true' if entry.is_active else 'false' }}">{{ 'Devre dışı bırak' if entry.is_active else 'Etkinleştir' }}</button></td>
+          </tr>
+        {% else %}<tr><td colspan="5"><div class="empty-state">Henüz IP kaydı yok.</div></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </article>
+</section></main></div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Tespit Kuralları - AuthShield AI{% endblock %}
+{% block body %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">{% set page_title = "Kurallar" %}
+{% include "_header.html" %}<section class="page-body">
+  <div class="soc-grid">
+    {% for key, rule in rules.items() %}
+      <article class="card soc-panel">
+        <div class="card-heading"><h2>{{ rule.title }}</h2></div>
+        <p class="muted">{{ rule.description }}</p>
+        <dl class="soc-details">
+          {% for seconds, threshold in rule.windows %}
+          <div><dt>{{ '30 saniye' if seconds == 30 else '5 dakika' }}</dt><dd>{{ threshold }} başarısız giriş</dd></div>
+          {% endfor %}
+          <div><dt>Farklı kullanıcı eşiği</dt><dd>{{ rule.distinct_username_threshold }}</dd></div>
+          <div><dt>Kapsam</dt><dd>{{ 'Aynı uygulama ve kullanıcı' if key == 'failed_login_username_burst' else 'Aynı uygulama ve IP' }}</dd></div>
+        </dl>
+      </article>
+    {% endfor %}
+  </div>
+</section></main></div>
+{% endblock %}

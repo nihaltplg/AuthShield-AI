@@ -50,3 +50,10 @@ def admin(app):
         db.session.add(item)
         db.session.commit()
         return item.id
+
+
+@pytest.fixture
+def signed_model_directory(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTHSHIELD_MODEL_DIR", str(tmp_path))
+    monkeypatch.setenv("AUTHSHIELD_MODEL_SIGNING_KEY", "ephemeral-tests-only-signing-material")
+    return tmp_path
