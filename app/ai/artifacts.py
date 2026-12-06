@@ -70,7 +70,11 @@ def verified_artifact(path, identity, key):
     if not hmac.compare_digest(signature, hmac.digest(key, MAGIC + payload, hashlib.sha256)):
         return None
 
-    # Pickle deserialization is reached only for bytes authenticated by local training.
+    return deserialize_artifact(payload)
+
+
+def deserialize_artifact(payload):
+    # Callers must authenticate the exact bytes before deserialization.
     import joblib
     from sklearn import __version__ as sklearn_version
     from sklearn.ensemble import RandomForestClassifier
@@ -87,8 +91,25 @@ def verified_artifact(path, identity, key):
     return artifact
 
 
+@lru_cache(maxsize=4)
+def verified_release_artifact(identity, digest):
+    from app.ai.release_bundle import release_bytes
+
+    content = release_bytes("brute_force_rf.joblib", digest)
+    if not content.startswith(MAGIC):
+        return None
+    return deserialize_artifact(content[len(MAGIC) + 32:])
+
+
 def load_artifact(path=None):
     try:
+        if path is None and os.getenv("AUTHSHIELD_USE_RELEASE_MODEL") == "1":
+            from app.ai.release_bundle import RELEASE, expected_digest
+
+            return verified_release_artifact(
+                file_identity((RELEASE / "brute_force_rf.joblib").stat()),
+                expected_digest("brute_force_rf.joblib"),
+            )
         path = model_path(path)
         key = signing_key()
         check_permissions(path.parent.stat(), stat.S_ISDIR)
