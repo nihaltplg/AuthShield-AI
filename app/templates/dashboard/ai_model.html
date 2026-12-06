@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% from 'dashboard/_metrics.html' import metric %}
+{% block title %}Yapay Zekâ Modeli - AuthShield AI{% endblock %}
+{% block body %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">{% set page_title = "Yapay Zekâ Modeli" %}
+{% include "_header.html" %}
+<section class="page-body soc-stack">
+  <div class="metrics-grid soc-metrics">
+    {{ metric('Random Forest', 'Hazır' if model_available else 'Model bulunamadı', '◎', 'success' if model_available else 'warning') }}
+    {{ metric('Karar ağacı', model_metadata.tree_count or '—', '⌁') }}
+    {{ metric('Eğitim örneği', model_metadata.training_samples or '—', '≡') }}
+    {{ metric('Sınıf', model_metadata.class_count or '—', '◇') }}
+  </div>
+  <article class="card soc-panel">
+    <h2>Model değerlendirmesi</h2>
+    <p class="muted">Etiketli sentetik test verisi{% if evaluation %} · {{ evaluation.samples }} örnek{% endif %}</p>
+    <div class="metrics-grid soc-metrics">
+      {% for label, key in [('Accuracy', 'accuracy'), ('Precision', 'precision'), ('Recall', 'recall'), ('F1 Score', 'f1'), ('Yanlış pozitif oranı', 'false_positive_rate'), ('Yanlış negatif oranı', 'false_negative_rate')] %}
+        {{ metric(label, '%.4f'|format(evaluation[key]) if evaluation and key in evaluation else '—', '%') }}
+      {% endfor %}
+    </div>
+    {% if evaluation %}
+      <details class="model-detail"><summary>Confusion matrix</summary>
+        <div class="table-wrap table-card"><table><thead><tr><th>Gerçek / Tahmin</th><th>Normal</th><th>Brute-force</th></tr></thead>
+          <tbody><tr><th>Normal</th><td>{{ evaluation.confusion_matrix[0][0] }}</td><td>{{ evaluation.confusion_matrix[0][1] }}</td></tr>
+          <tr><th>Brute-force</th><td>{{ evaluation.confusion_matrix[1][0] }}</td><td>{{ evaluation.confusion_matrix[1][1] }}</td></tr></tbody>
+        </table></div>
+      </details>
+    {% else %}<p class="muted">{{ evaluation_error or 'Değerlendirme için eğitilmiş bir model gerekli.' }}</p>{% endif %}
+  </article>
+  <div class="soc-grid two-columns">
+  <article class="card soc-panel xai-section">
+    <div class="card-heading"><div><span>GENEL MODEL AÇIKLAMASI</span><h2>SHAP ile özellik etkileri</h2></div></div>
+    {% if global_explanation.available %}
+      <p class="muted">Sentetik referans verisi · {{ global_explanation.sample_count }} örnek</p>
+      <div class="xai-bars" role="list" aria-label="Genel SHAP özellik etkileri">
+      {% for item in global_explanation.features %}
+        <div class="xai-row" role="listitem"><div class="xai-label">{{ item.label }}</div><div class="xai-track"><span class="xai-fill global" style="width: {{ item.bar_width }}%"></span></div><strong class="xai-value">{{ '%.4f'|format(item.mean_abs_shap) }}</strong></div>
+      {% endfor %}
+      </div>
+      <p class="muted">Ortalama mutlak SHAP katkısı</p>
+    {% else %}<p class="xai-message" role="status">{{ global_explanation.message }}</p>{% endif %}
+  </article>
+
+    <article class="card soc-panel xai-section">
+      <div class="card-heading"><div><span>TEK TAHMİNİN AÇIKLAMASI</span><h2>Kuruluşunuzdaki son giriş olayı</h2></div></div>
+      {% if latest_prediction %}
+        {% if latest_prediction.error %}<p class="xai-message" role="status">{{ latest_prediction.error }}</p>
+        {% else %}
+          <p class="muted">{{ latest_prediction.timestamp }} · İstanbul saati</p>
+          <div class="xai-prediction"><strong>{{ 'Brute force şüphesi' if latest_prediction.class == 'brute_force' else 'Normal davranış' }}</strong><span>{{ '%.1f'|format(latest_prediction.probability * 100) }}% model olasılığı</span></div>
+          {% if latest_prediction.risk_score is not none %}
+            <p>İlişkili alarmın hibrit risk puanı <strong>{{ latest_prediction.risk_score }}/100</strong></p>
+          {% endif %}
+          {% if latest_prediction.explanation.available %}
+            <p class="muted">Pozitif katkılar seçilen sınıfı destekler, negatif katkılar olasılığı düşürür.</p>
+            <div class="xai-bars" role="list" aria-label="Son tahminin SHAP katkıları">
+            {% for item in latest_prediction.explanation.contributions %}
+              <div class="xai-row" role="listitem"><div class="xai-label">{{ item.label }} <small>değer: {{ '%.3f'|format(item.value) }}</small></div><div class="xai-track"><span class="xai-fill {{ 'positive' if item.shap_value >= 0 else 'negative' }}" style="width: {{ item.bar_width }}%"></span></div><strong class="xai-value {{ 'positive-text' if item.shap_value >= 0 else 'negative-text' }}">{{ '%+.4f'|format(item.shap_value) }}</strong></div>
+            {% endfor %}
+            </div>
+          {% else %}<p class="xai-message" role="status">{{ latest_prediction.explanation.message }}</p>{% endif %}
+        {% endif %}
+      {% else %}<p class="muted">{{ 'Kuruluşunuza ait henüz bir giriş olayı yok.' if model_available else 'Tahmin için eğitilmiş bir model gerekli.' }}</p>{% endif %}
+    </article>
+
+  </div>
+  <details class="card soc-panel model-detail">
+    <summary>Model girdileri</summary>
+    <ul class="feature-list">{% for feature in features %}<li>{{ feature_labels.get(feature, feature) }}</li>{% endfor %}</ul>
+  </details>
+</section></main></div>
+{% endblock %}

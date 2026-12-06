@@ -1,10 +1,10 @@
-from flask import Blueprint, flash, make_response, redirect, render_template, request, url_for
+from flask import Blueprint, flash, make_response, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 
 from app import db
 from app.auth.forms import LoginForm, RegistrationForm
 from app.models import Organization, User
-from app.security import consume_limit
+from app.security import consume_limit, password_session_stamp
 
 
 auth_bp = Blueprint("auth", __name__, url_prefix="")
@@ -65,7 +65,9 @@ def login():
             db.or_(User.username == identity, User.email == identity.lower())
         ).first()
         if user and user.check_password(form.password.data):
+            session.clear()
             login_user(user)
+            session["password_stamp"] = password_session_stamp(user)
             flash("Giriş başarılı.", "success")
             return redirect(url_for("dashboard.overview"))
         flash("Kullanıcı adı/e-posta veya parola hatalı.", "danger")
@@ -77,5 +79,6 @@ def login():
 @login_required
 def logout():
     logout_user()
+    session.clear()
     flash("Oturumunuz kapatıldı.", "success")
     return redirect(url_for("auth.login"))

@@ -1,52 +1,73 @@
 # AuthShield AI
 
-AuthShield AI, şirketlerin web uygulamalarındaki başarılı ve başarısız giriş olaylarını toplayan Flask tabanlı bir SOC izleme panelidir. Kimlik doğrulama, panel ve olay alımı Flask Blueprint’leriyle düzenlenir. Veriler varsayılan olarak `instance/authshield.db` içinde saklanır.
+AuthShield AI, web uygulamalarından gelen giriş olaylarını şirket bazında izleyen Flask tabanlı bir SOC panelidir. Canlı olayları, alarmları, İstanbul saatine göre raporları ve uygulama bazında geçici IP kararlarını gösterir. 30 saniyelik ve 5 dakikalık kurallar, isteğe bağlı Random Forest olmadan da çalışır.
 
-## Kurulum
+## Yerel kurulum
 
-Python 3.10 veya üzeri ve SQLite 3.35 veya üzeri gerekir. Python ortamında `Europe/Istanbul` IANA saat dilimi verisi bulunmalıdır.
+Python 3.12 (doğrulanan sürüm), SQLite 3.35 veya üzeri ve `Europe/Istanbul` saat dilimi verisi gerekir. Aşağıdaki komutlar Linux ve macOS için Bash kullanır.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+umask 077
 cp -n .env.example .env
-python -c 'import secrets; print(secrets.token_urlsafe(48))'
+chmod 600 .env
+python - <<'PY'
+from pathlib import Path
+from secrets import token_urlsafe
+
+path = Path(".env")
+lines = path.read_text().splitlines()
+keys = {"SECRET_KEY", "DEMO_SECRET_KEY", "AUTHSHIELD_MODEL_SIGNING_KEY"}
+for index, line in enumerate(lines):
+    key, separator, value = line.partition("=")
+    if separator and key in keys and not value:
+        lines[index] = f"{key}={token_urlsafe(48)}"
+path.write_text("\n".join(lines) + "\n")
+PY
+python run.py
 ```
 
-Üretilen değeri `.env` içinde `SECRET_KEY` olarak kaydedin. Uygulama en az 32 karakterlik anahtar ister. Aynı kurulumun tüm süreçlerinde aynı anahtarı kullanın. `.env` dosyasını veya anahtarları Git’e eklemeyin.
+Paneli `http://127.0.0.1:5001/login` adresinde açın. İlk kurulumda `/register` üzerinden şirketinizi ve yönetici hesabınızı oluşturun. Sonraki açılışlarda aynı hesapla giriş yapın. Yeni kurulum varsayılan olarak `instance/authshield.db` dosyasını kullanır ve tabloları ilk çalıştırmada oluşturur. Farklı bir dosya için `DATABASE_URL` ayarlayın.
 
-## Veritabanı ve çalıştırma
+Mevcut v5 veritabanını yükseltirken çalışan süreçleri durdurun, veritabanını yedekleyin ve önce bir kopya üzerinde `python migrate_v6.py /veritabani/yolu.sqlite3` komutunu doğrulayın. Daha eski şemalar için önce ilgili önceki migration’ları uygulayın. Migrasyon ayrıntıları [3. etap belgesinde](docs/PHASE_3.md) bulunur.
 
-Yeni veritabanında tablolar ilk açılışta oluşturulur. Mevcut 2. etap veritabanı için, uygulama süreçleri durdurulduktan sonra şu komutu çalıştırın.
+## Yerel demo ve entegrasyon
+
+1. Entegrasyonlar ekranında `http://127.0.0.1:5002` adresiyle bir demo uygulaması oluşturun.
+2. Bir kez gösterilen uygulama anahtarını özel `.env` dosyanızda `AUTHSHIELD_API_KEY` alanına yazın. `DEMO_PASSWORD` için yalnızca yerel demoya ait sentetik bir parola seçin.
+3. Ayrı bir terminalde proje dizininden `.venv/bin/python -m demo_app` çalıştırın. Demo `http://127.0.0.1:5002/` adresinde açılır.
+4. Başarılı ve başarısız girişleri paneldeki Canlı Olaylar ekranından kontrol edin. Demo geçici IP kararını girişten önce sorgular. Sorguya ulaşılamazsa kendi parola kontrolüne devam eder.
+
+Panelin portunu değiştirirseniz `AUTHSHIELD_PORT` ile `AUTHSHIELD_ENDPOINT` adresindeki portu birlikte güncelleyin. Ekip bilgisayarına özel `./start.sh` komutu mevcut `.env.team-test`, `.env.team-model` ve `.env.team-local-demo` dosyalarını kullanır. Yeni klonlarda yukarıdaki iki terminal akışı yeterlidir.
+
+Harici bir uygulamayı bağlarken `AUTHSHIELD_PUBLIC_API_URL` alanına erişilebilir AuthShield HTTPS adresini girin. Olay gönderme, hız sınırları, anahtar yönetimi ve engel sorgusu için [entegrasyon kılavuzunu](docs/INTEGRATION.md) kullanın.
+
+## Random Forest modelini yerelde hazırlama
+
+Model dosyası depoya dahil edilmez. Yukarıdaki kurulum, boş `AUTHSHIELD_MODEL_SIGNING_KEY` alanı için ayrı bir yerel anahtar oluşturur. Eğitim ve uygulama aynı anahtarı kullanır. Varsayılan model yolu `instance/models/brute_force_rf.joblib` olur.
 
 ```bash
-python migrate_v3.py
+source .venv/bin/activate
+mkdir -p instance
+mkdir -m 700 -p instance/models
+python -m app.ai.train --seed 42 --samples-per-class 800
+python -m app.ai.evaluate --seed 2026 --samples-per-class 300
 ```
 
-Varsayılan yol `instance/authshield.db`. Başka bir SQLite dosyası kullanıyorsanız yolunu komuta argüman olarak verin. Geçiş, SQLite yedekleme API’siyle aynı dizine zaman damgalı bir kopya alır ve doğrular. Şema güncellemesi bir işlem içinde uygulanır ve kullanıcılar, şirketler, uygulamalar ve olaylar korunur. Önceki prototip şeması için önce kendi yedekleme prosedürüyle `migrate_v2.py` gerekir.
-
-Yerel geliştirme için `python run.py` çalıştırın ve `http://127.0.0.1:5000` adresini açın. Üretimde `APP_ENV=production` ve `FLASK_DEBUG=0` ayarlayın, `run:app` nesnesini bir üretim WSGI sunucusunda HTTPS arkasında çalıştırın. Üretim modu güvenli oturum çerezini etkinleştirir. Ters vekil varsa istemci IP’sinin güvenilir biçimde WSGI sunucusuna ulaşmasını sağlayın. Uygulama doğrudan `X-Forwarded-For` kullanmaz. Vekil, WSGI ve izleme araçlarında istek gövdelerini, yanıt gövdelerini ve `Authorization` başlıklarını kaydetmeyin.
-
-## Kullanım
-
-1. `/register` üzerinden şirketi ve ilk şirket yöneticisini kaydedin.
-2. `/login` üzerinden kullanıcı adı veya e-posta ile giriş yapın.
-3. Entegrasyonlar ekranında uygulamayı ekleyin. Anahtarı işlem yanıtından alıp şirket uygulamasının sunucu tarafında saklayın.
-4. Şirket uygulamasından olay gönderilince Genel Bakış ve Canlı Olaylar ekranlarını kontrol edin.
-
-Giriş sınırı dakikada kaynak IP ve oturum açma kimliği başına 10 denemedir. Geçerli API anahtarıyla olay alımı dakikada uygulama başına 60 istek ile sınırlıdır. İki sınır da sabit zaman penceresi kullanır ve aynı SQLite dosyasına bağlı süreçlerce paylaşılır. Ayrı SQLite dosyaları arasında sayaç paylaşımı yoktur.
-
-Entegrasyon sözleşmesi ve Python örneği [Entegrasyon Kılavuzu](docs/INTEGRATION.md) içinde yer alır.
-
-## Harici entegrasyon adresi
-
-AuthShield ortamında `AUTHSHIELD_PUBLIC_API_URL` ile Entegrasyonlar sayfasında gösterilen adresi belirleyin. Varsayılan değer `http://127.0.0.1:5000`. Cloudflare Tunnel ile test ederken değişkeni tünelin HTTPS adresine ayarlayın ve AuthShield’ı yeniden başlatın. Entegrasyon kartındaki tam endpoint’i Vercel uygulamasının backend ortamına girin.
+Güvenli yükleme için model dizininin izinleri `700`, dosyanın izinleri `600` olmalıdır ve ikisi de çalıştıran kullanıcıya ait olmalıdır. Model yüklenemezse kural tespiti çalışmaya devam eder. Yalnızca güvenilir yerel süreçle üretilmiş imzalı modelleri kullanın. Değerlendirme bağımsız sentetik veriyi ölçer. [Model şeması, imza ve risk hesaplaması](docs/DETECTION_ENGINE.md)
 
 ## Testler
 
 ```bash
-python -m pytest -q
+PYTHON_DOTENV_DISABLED=1 AUTHSHIELD_MODEL_SIGNING_KEY= .venv/bin/python -m pytest -q
 ```
 
-Aktif testler bellek içi ve geçici dosya tabanlı SQLite kullanır. Testler mevcut `instance/authshield.db` dosyasına dokunmaz.
+Testler bellek içi ve geçici SQLite dosyaları kullanır. Demo entegrasyon testi yerel döngü adresinde iki geçici port açar. Model testleri kendi geçici imzalı modellerini oluşturur. Günlük geliştirme veritabanı ve modeli testler tarafından kullanılmaz.
+
+## Yapılandırma ve yayınlama
+
+`.env.example` boş gizli alanları içeren kurulum şablonudur. Gerçek `.env` dosyalarını, API anahtarlarını, oturum ve model imzalama anahtarlarını, model dosyalarını, SQLite veritabanlarını, yedekleri ve sanal ortamları yerel tutun. Git’e eklemeden önce `git status --short` ve `git diff --cached --stat` çıktısını inceleyin.
+
+Üretimde `APP_ENV=production` ve `FLASK_DEBUG=0` ile `run:app` nesnesini bir üretim WSGI sunucusunda HTTPS arkasında çalıştırın. İstek ve yanıt gövdelerini veya `Authorization` başlıklarını vekil ve izleme günlüklerine yazmayın. Yerel demo yalnızca loopback üzerinde çalışır.

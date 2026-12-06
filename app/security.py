@@ -1,14 +1,22 @@
 import hashlib
+import hmac
 import time
 from functools import wraps
 
-from flask import abort
+from flask import abort, current_app
 from flask_login import current_user, login_required
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.sqlite import insert
 
 from app import db
 from app.models import RateLimit
+
+
+def password_session_stamp(user):
+    key = current_app.secret_key
+    if isinstance(key, str):
+        key = key.encode()
+    return hmac.new(key, f"{user.id}:{user.password_hash}".encode(), "sha256").hexdigest()
 
 
 def organization_admin_required(view):

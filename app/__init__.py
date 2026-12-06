@@ -1,3 +1,4 @@
+import hmac
 import os
 import sqlite3
 from urllib.parse import urlsplit
@@ -5,7 +6,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import event, inspect
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
-from flask import Flask, jsonify, redirect, request, url_for
+from flask import Flask, jsonify, redirect, request, session, url_for
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import CSRFProtect
@@ -32,6 +33,7 @@ def create_app(config=None):
     production = os.getenv("APP_ENV", "development").lower() == "production"
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY"),
+        SESSION_COOKIE_NAME="authshield_session",
         AUTHSHIELD_PUBLIC_API_URL=os.getenv("AUTHSHIELD_PUBLIC_API_URL"),
         SESSION_COOKIE_SECURE=production,
         SESSION_COOKIE_HTTPONLY=True,
@@ -79,10 +81,15 @@ def create_app(config=None):
         return redirect(url_for("auth.login"))
 
     from app import models
+    from app.security import password_session_stamp
 
     @login_manager.user_loader
     def load_user(user_id):
-        return db.session.get(models.User, int(user_id))
+        user = db.session.get(models.User, int(user_id))
+        stamp = session.get("password_stamp")
+        if user is None or not isinstance(stamp, str) or not hmac.compare_digest(stamp, password_session_stamp(user)):
+            return None
+        return user
 
     from app.auth.routes import auth_bp
     from app.dashboard.routes import dashboard_bp
@@ -131,6 +138,14 @@ def create_app(config=None):
             indexes = {index["name"] for index in schema.get_indexes("login_events") if index["unique"]}
             if "event_id" not in columns or "ux_login_events_application_event_id" not in indexes:
                 raise RuntimeError("Run the SQLite migrations before starting AuthShield AI.")
+        if schema.has_table("alerts"):
+            alert_columns = {column["name"] for column in schema.get_columns("alerts")}
+            if not {"risk_score", "ml_probability"} <= alert_columns or not schema.has_table("managed_ips"):
+                raise RuntimeError("Run migrate_v5.py before starting AuthShield AI.")
+            v6_columns = {"ml_class", "window_seconds", "distinct_usernames", "distinct_ips", "last_event_id"}
+            v6_tables = {"alert_status_changes", "block_policies", "temporary_blocks"}
+            if not v6_columns <= alert_columns or not v6_tables <= set(schema.get_table_names()):
+                raise RuntimeError("Run migrate_v6.py with the explicit SQLite database path.")
         db.create_all()
 
     return app

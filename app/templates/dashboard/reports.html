@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% from 'dashboard/_metrics.html' import metric %}
+{% block title %}Analiz ve Raporlar - AuthShield AI{% endblock %}
+{% block body %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">
+{% set page_title = 'Analiz ve Raporlar' %}{% include '_header.html' %}
+<section class="page-body soc-stack">
+  <article class="card soc-panel">
+    <h2>Rapor aralığı (İstanbul)</h2>
+    <form method="get" class="soc-controls">
+      <label>Başlangıç<input class="form-control" type="date" name="from" value="{{ start.isoformat() }}" required></label>
+      <label>Bitiş<input class="form-control" type="date" name="to" value="{{ end.isoformat() }}" required></label>
+      <button class="btn-primary">Raporu göster</button>
+      <a class="btn-secondary" href="{{ url_for('dashboard.export_report', **{'from': start.isoformat(), 'to': end.isoformat()}) }}">CSV indir</a>
+    </form>
+    {% if total > csv_limit %}
+      <p class="flash warning" role="status">CSV sınırı aşıldı. Dosya ilk {{ csv_limit }} olayı içerir. Tüm kayıtları almak için aralığı daraltın.</p>
+    {% endif %}
+  </article>
+  <div class="metrics-grid soc-metrics">
+    {{ metric('Toplam giriş', total, '↗') }}
+    {{ metric('Başarılı giriş', successful, '✓', 'success') }}
+    {{ metric('Başarısız giriş', failed, '×', 'danger') }}
+    {{ metric('Benzersiz IP', unique_ips, '◎', 'primary') }}
+  </div>
+  <article class="card soc-panel">
+    <h2>Günlük girişler</h2>
+    {% if total %}
+      {% set peak = [daily|map(attribute=1)|max, daily|map(attribute=2)|max]|max %}
+      <div class="chart-legend"><span class="text-success">● Başarılı</span><span class="text-danger">● Başarısız</span></div>
+      <ul class="report-day-chart" aria-label="İstanbul saatine göre günlük giriş grafiği" tabindex="0">
+        {% for day, success, failure in daily %}
+          {% set label = day.strftime('%d.%m.%Y') ~ ' · ' ~ success ~ ' başarılı · ' ~ failure ~ ' başarısız' %}
+          <li title="{{ label }}" aria-label="{{ label }}">
+            <div class="day-bars" aria-hidden="true">
+              <span class="day-success" style="height: {{ success * 100 / peak }}%"></span>
+              <span class="day-failure" style="height: {{ failure * 100 / peak }}%"></span>
+            </div>
+            <time datetime="{{ day.isoformat() }}">{{ day.strftime('%d.%m') }}</time>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="empty-state">Bu aralıkta giriş olayı yok.</p>{% endif %}
+  </article>
+  <div class="soc-grid two-columns">
+    <article class="card soc-panel">
+      <h2>En çok başarısız giriş yapılan IP’ler</h2>
+      {% if top_ips %}
+        <ul class="report-ip-chart">
+          {% for ip, count in top_ips %}
+            <li><span>{{ ip }}</span><strong>{{ count }}</strong>
+              <meter min="0" max="{{ top_ips[0][1] }}" value="{{ count }}" aria-label="{{ ip }} için başarısız giriş"></meter>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}<p class="empty-state">Bu aralıkta başarısız giriş yok.</p>{% endif %}
+    </article>
+    <article class="card table-card">
+      <div class="card-heading"><h2>En çok hedef alınan kullanıcılar</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Kullanıcı</th><th>Başarısız giriş</th></tr></thead>
+        <tbody>{% for username, count in top_users %}<tr><td>{{ username }}</td><td>{{ count }}</td></tr>
+        {% else %}<tr><td colspan="2"><div class="empty-state">Bu aralıkta başarısız giriş yok.</div></td></tr>{% endfor %}</tbody>
+      </table></div>
+    </article>
+  </div>
+</section></main></div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% from 'dashboard/_metrics.html' import metric %}
+{% block title %}Alarmlar - AuthShield AI{% endblock %}
+{% block head %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{% block body %}
+{% set severity_labels = {'critical': 'Kritik', 'high': 'Yüksek', 'medium': 'Orta', 'low': 'Düşük'} %}
+{% set severity_classes = {'critical': 'danger', 'high': 'risk-high', 'medium': 'badge-warning', 'low': 'success'} %}
+{% set status_labels = {'open': 'Açık', 'investigating': 'İnceleniyor', 'resolved': 'Çözüldü'} %}
+{% set status_classes = {'open': 'danger', 'investigating': 'badge-warning', 'resolved': 'success'} %}
+{% set sources = {'failed_login_burst': 'IP yoğunluğu', 'failed_login_user_spray': 'Birden çok kullanıcı', 'failed_login_username_burst': 'Kullanıcı hedefleme', 'ml_random_forest': 'Random Forest'} %}
+<div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">
+{% set page_title = 'Alarmlar' %}{% include '_header.html' %}
+<section class="page-body soc-stack">
+  <div class="metrics-grid soc-metrics" aria-label="Şirket alarm özeti">
+    {{ metric('Toplam alarm', summary.total, '≡', id='alert-total') }}
+    {{ metric('Kritik risk', summary.critical, '!', 'danger', 'alert-critical') }}
+    {{ metric('İncelenen', summary.investigating, '◎', 'warning', 'alert-investigating') }}
+    {{ metric('Çözülen', summary.resolved, '✓', 'success', 'alert-resolved') }}
+  </div>
+  <form class="card soc-panel soc-controls" method="get" id="alertFilters" data-status-filter="{{ filters.status }}">
+    <label>IP veya kullanıcı<input class="form-control" type="search" name="search" value="{{ filters.search }}" maxlength="160"></label>
+    <label>Risk seviyesi<select class="form-control" name="severity">
+      <option value="">Tümü</option>
+      {% for value, label in severity_labels.items() %}<option value="{{ value }}" {% if filters.severity == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Durum<select class="form-control" name="status">
+      <option value="">Tümü</option>
+      {% for value, label in status_labels.items() %}<option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button class="btn-primary">Filtrele</button>
+    {% if filters.search or filters.severity or filters.status %}<a class="btn-secondary" href="{{ url_for('dashboard.alerts') }}">Temizle</a>{% endif %}
+  </form>
+  <article class="card table-card">
+    <div class="card-heading"><h2>Alarm kayıtları</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Alarm ve detay</th><th>Kaynak IP</th><th>Hedef kullanıcı</th><th>Risk</th><th>Durum</th></tr></thead>
+      <tbody>
+      {% for alert in pagination.items %}
+        <tr class="alert-row" data-alert-id="{{ alert.id }}">
+          <td><details class="alert-detail">
+            <summary>{{ alert.title }}</summary>
+            <div class="alert-detail-body">
+              {% if audit.get(alert.id) %}
+              {% set change, administrator = audit[alert.id] %}
+              <p>Son durum değişikliği · {{ status_labels[change.old_status] }} → {{ status_labels[change.new_status] }} · {{ administrator or 'Silinmiş hesap' }} · {{ change.changed_at|trdatetime }}</p>
+              {% endif %}
+              <p>{{ alert.description }}</p>
+              <dl class="soc-details">
+                <div><dt>Tespit kaynağı</dt><dd>{{ sources.get(alert.rule_key, alert.rule_key) }}</dd></div>
+                <div><dt>Başarısız giriş</dt><dd>{{ alert.event_count }}</dd></div>
+                <div><dt>İlk olay (TRT)</dt><dd>{{ alert.first_event_at|trdatetime }}</dd></div>
+                <div><dt>Son olay (TRT)</dt><dd>{{ alert.last_event_at|trdatetime }}</dd></div>
+                {% if alert.ml_probability is not none %}<div><dt>Model olasılığı ({{ {'brute_force': 'brute force', 'normal': 'normal'}.get(alert.ml_class, 'eski kayıt') }})</dt><dd>{{ '%.1f'|format(alert.ml_probability * 100) }}%</dd></div>{% endif %}
+              </dl>
+            </div>
+          </details></td>
+          <td>{{ alert.source_ip or ('Birden çok IP' if alert.distinct_ips and alert.distinct_ips > 1 else 'Kullanıcı kapsamı') }}</td>
+          <td>{{ alert.username or '—' }}</td>
+          <td><span class="badge {{ severity_classes.get(alert.severity, 'badge-warning') }}">{{ alert.risk_score }}/100 · {{ severity_labels.get(alert.severity, alert.severity) }}</span></td>
+          <td class="alert-status-cell">
+            <span class="badge {{ status_classes[alert.status] }}" data-status-badge>{{ status_labels[alert.status] }}</span>
+            <div class="alert-status-controls">
+              <select class="alert-status-select" aria-label="Alarm durumunu değiştir" data-current-status="{{ alert.status }}">
+                {% for value, label in status_labels.items() %}<option value="{{ value }}" {% if alert.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+              <button class="btn-secondary alert-status-save" type="button" data-url="{{ url_for('dashboard.update_alert_status', alert_id=alert.id) }}">Kaydet</button>
+            </div>
+            <small class="alert-feedback" role="status"></small>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5"><div class="empty-state">{{ 'Filtrelere uygun alarm bulunamadı.' if filters.search or filters.severity or filters.status else 'Henüz alarm kaydı bulunmuyor.' }}</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% if pagination.has_prev or pagination.has_next %}
+    <nav class="pagination" aria-label="Alarm sayfaları">
+      {% if pagination.has_prev %}<a class="btn-secondary" href="{{ url_for('dashboard.alerts', page=pagination.prev_num, **filters) }}">Önceki</a>{% endif %}
+      <span>Sayfa {{ pagination.page }} / {{ pagination.pages }}</span>
+      {% if pagination.has_next %}<a class="btn-secondary" href="{{ url_for('dashboard.alerts', page=pagination.next_num, **filters) }}">Sonraki</a>{% endif %}
+    </nav>
+    {% endif %}
+  </article>
+</section></main></div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>{% endblock %}

@@ -1,0 +1,6 @@
+{% macro metric(label, value, icon, tone='cyan', id=none) %}
+<article class="metric-card">
+  <div class="metric-icon {{ tone }}" aria-hidden="true">{{ icon }}</div>
+  <div><span>{{ label }}</span><strong{% if id %} id="{{ id }}"{% endif %}>{{ value }}</strong></div>
+</article>
+{% endmacro %}

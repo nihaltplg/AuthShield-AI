@@ -1,26 +1,26 @@
+const integrationEndpoint = document.getElementById('integration-endpoint');
+if (integrationEndpoint.textContent.startsWith('/')) {
+  integrationEndpoint.textContent = new URL(integrationEndpoint.textContent, window.location.origin).href;
+}
+
 document.querySelectorAll('[data-copy]').forEach(button => {
   button.addEventListener('click', async () => {
     const endpoint = document.getElementById(button.dataset.copy);
-    const feedback = document.getElementById('copy-feedback');
+    const feedback = button.closest('[data-integration]')?.querySelector('[data-copy-feedback]')
+      || document.getElementById('copy-feedback');
     try {
       await navigator.clipboard.writeText(endpoint.textContent.trim());
-      feedback.textContent = 'API adresi kopyalandı.';
+      feedback.textContent = 'Kopyalandı.';
     } catch (_) {
       const selection = window.getSelection();
       const range = document.createRange();
       range.selectNodeContents(endpoint);
       selection.removeAllRanges();
       selection.addRange(range);
-      feedback.textContent = 'Adres seçildi. Ctrl+C veya ⌘C ile kopyalayın.';
+      feedback.textContent = 'Metin seçildi. Ctrl+C veya ⌘C ile kopyalayın.';
     }
   });
 });
-
-const guide = document.getElementById('setup-guide');
-document.querySelectorAll('[data-guide]').forEach(link => {
-  link.addEventListener('click', () => { guide.open = true; });
-});
-if (window.location.hash === '#setup-guide') guide.open = true;
 
 document.querySelectorAll('[data-check-url]').forEach(button => {
   button.addEventListener('click', async () => {
