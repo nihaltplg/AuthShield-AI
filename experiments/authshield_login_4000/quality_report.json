@@ -1,0 +1,157 @@
+{
+  "status": "passed",
+  "collection_status": "partial",
+  "target_total_events": 4000,
+  "collected_total_events": 3500,
+  "missing_total_events": 500,
+  "scenario_counts": {
+    "normal_user": {
+      "target_events": 2000,
+      "collected_events": 2000,
+      "status": "complete",
+      "sessions": 50,
+      "normal_label_events": 2000,
+      "brute_force_label_events": 0
+    },
+    "brute_force_single_source": {
+      "target_events": 1000,
+      "collected_events": 1000,
+      "status": "complete",
+      "sessions": 25,
+      "normal_label_events": 0,
+      "brute_force_label_events": 1000
+    },
+    "password_spraying": {
+      "target_events": 500,
+      "collected_events": 500,
+      "status": "complete",
+      "sessions": 25,
+      "normal_label_events": 0,
+      "brute_force_label_events": 500
+    },
+    "distributed_brute_force": {
+      "target_events": 500,
+      "collected_events": 0,
+      "status": "unavailable",
+      "sessions": 0,
+      "normal_label_events": 0,
+      "brute_force_label_events": 0
+    }
+  },
+  "class_counts": {
+    "normal": 2000,
+    "brute_force": 1500,
+    "unknown": 0
+  },
+  "experiment_session_count": 100,
+  "unique_usernames": 325,
+  "unique_applications": 100,
+  "unique_observed_source_ips": 1,
+  "observed_source_ips": [
+    "127.0.0.1"
+  ],
+  "feature_schema_version": 2,
+  "feature_count": 24,
+  "checks": {
+    "event_ids_unique": true,
+    "raw_ledger_feature_ids_match": true,
+    "protocol_labels_valid": true,
+    "normal_failed_events_labeled_normal": true,
+    "raw_fields_complete": true,
+    "no_duplicate_event_ids": true,
+    "utc_timestamps_valid": true,
+    "feature_names_and_order_valid": true,
+    "feature_values_finite": true,
+    "feature_recomputation_matches": true,
+    "sessions_isolated_by_application": true,
+    "scenario_counts_report_actual_rows": true,
+    "no_secret_columns": true,
+    "password_spraying_uses_one_guess_per_session": true,
+    "ledger_fields_complete": true
+  },
+  "failed_checks": [],
+  "grouped_split_plan": {
+    "normal_user": {
+      "sessions": 50,
+      "train_session_count": 35,
+      "validation_session_count": 8,
+      "test_session_count": 7,
+      "split_materialized": false
+    },
+    "brute_force_single_source": {
+      "sessions": 25,
+      "train_session_count": 18,
+      "validation_session_count": 4,
+      "test_session_count": 3,
+      "split_materialized": false
+    },
+    "password_spraying": {
+      "sessions": 25,
+      "train_session_count": 18,
+      "validation_session_count": 4,
+      "test_session_count": 3,
+      "split_materialized": false
+    },
+    "distributed_brute_force": {
+      "sessions": 0,
+      "train_session_count": 0,
+      "validation_session_count": 0,
+      "test_session_count": 0,
+      "split_materialized": false
+    }
+  },
+  "split_files_created": false,
+  "model_training_performed": false,
+  "training_ready": false,
+  "training_readiness_reasons": [
+    "The distributed brute-force scenario has no collected events.",
+    "Only one observed source IP is present, and it is loopback.",
+    "All records use the same demo implementation; application IDs vary but application behavior does not.",
+    "The proposed grouped split is not materialized and the independent holdout has not been evaluated."
+  ],
+  "password_spraying_sessions_protocol_verified": 25,
+  "data_scope": "controlled_loopback_lab_only",
+  "distributed_scenario_limitation": "500 events unavailable: current demo is loopback-only and this host has no accessible isolated multi-client network.",
+  "temporary_database_removed": true,
+  "success_result_counts": {
+    "success": 1708,
+    "failed": 1792
+  },
+  "event_time_span_utc": {
+    "first": "2026-12-22T12:38:30.798433Z",
+    "last": "2026-12-22T12:50:01.646945Z"
+  },
+  "session_timing_summary": {
+    "normal_user": {
+      "sessions": 50,
+      "max_inter_event_gap_seconds": 301.068909,
+      "sessions_with_gap_over_30_seconds": 2,
+      "sessions_with_gap_over_300_seconds": 1
+    },
+    "brute_force_single_source": {
+      "sessions": 25,
+      "max_inter_event_gap_seconds": 31.091335,
+      "sessions_with_gap_over_30_seconds": 1,
+      "sessions_with_gap_over_300_seconds": 0
+    },
+    "password_spraying": {
+      "sessions": 25,
+      "max_inter_event_gap_seconds": 31.085033,
+      "sessions_with_gap_over_30_seconds": 1,
+      "sessions_with_gap_over_300_seconds": 0
+    }
+  },
+  "grouped_split_plan_totals": {
+    "train_events": 2480,
+    "validation_events": 560,
+    "test_events": 460,
+    "exact_70_15_15": false
+  },
+  "feature_rows_independently_recomputed": 3500,
+  "independent_post_collection_audit": {
+    "method": "Rebuilt the exported raw events in a temporary in-memory SQLite database and called the current features_for_login_event() for every event.",
+    "events_checked": 3500,
+    "features_per_event": 24,
+    "numeric_mismatches": 0
+  }
+}

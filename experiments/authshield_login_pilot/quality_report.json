@@ -1,0 +1,29 @@
+{
+  "passed": true,
+  "checks": {
+    "two_scenarios_present": true,
+    "event_ids_unique": true,
+    "all_event_ids_in_isolated_database": true,
+    "raw_and_feature_row_counts_match": true,
+    "raw_and_feature_event_ids_match": true,
+    "normal_scenario_contains_failed_event_labeled_normal": true,
+    "normal_protocol_event_count": true,
+    "bruteforce_protocol_event_count": true,
+    "bruteforce_all_failed": true,
+    "bruteforce_one_observed_ip_and_username": true,
+    "all_features_match_schema": true,
+    "all_feature_values_finite": true,
+    "labels_follow_protocol": true,
+    "no_secret_columns": true
+  },
+  "failed_checks": [],
+  "row_count": 13,
+  "normal_rows": 3,
+  "bruteforce_rows": 10,
+  "feature_count": 24,
+  "feature_schema_version": 2,
+  "feature_recomputation_matches_database": true,
+  "data_scope": "controlled_loopback_lab_only",
+  "model_training_performed": false,
+  "database_scope": "temporary_sqlite_removed_after_run"
+}

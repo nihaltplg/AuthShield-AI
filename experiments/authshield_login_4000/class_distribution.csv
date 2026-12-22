@@ -1,0 +1,4 @@
+scenario_type,label,event_count,session_count,unique_users,unique_applications,unique_source_ips,success_count,failure_count,event_share
+normal_user,normal,2000,50,50,50,1,1700,300,0.5714285714285714
+brute_force_single_source,brute_force,1000,25,25,25,1,8,992,0.2857142857142857
+password_spraying,brute_force,500,25,250,25,1,0,500,0.14285714285714285
