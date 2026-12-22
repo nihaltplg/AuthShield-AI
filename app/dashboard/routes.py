@@ -182,6 +182,13 @@ def organization_alerts_query():
     )
 
 
+@dashboard_bp.context_processor
+def alert_navigation():
+    def unresolved_count():
+        return organization_alerts_query().filter(Alert.status != "resolved").count()
+    return {"unresolved_count": unresolved_count}
+
+
 def alert_counts(query):
     return dict(query.with_entities(
         func.count(Alert.id).label("total"),
@@ -304,6 +311,25 @@ def _report_query(start, end):
 @dashboard_bp.get("/reports")
 @organization_admin_required
 def reports():
+    return render_template("dashboard/reports.html", **report_data())
+
+
+@dashboard_bp.get("/reports/export.pdf")
+@organization_admin_required
+def export_pdf():
+    from app.dashboard.report_pdf import render_report
+    data = report_data()
+    data.pop("csv_limit")
+    response = make_response(render_report(**data))
+    response.headers["Content-Type"] = "application/pdf"
+    response.headers["Content-Disposition"] = (
+        f"attachment; filename=authshield-report-{data['start']}-{data['end']}.pdf"
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def report_data():
     start, end = _report_period()
     query = _report_query(start, end)
     total, successful, failed, unique_ips = query.with_entities(
@@ -329,7 +355,7 @@ def reports():
     counts = {(day, success): count for day, success, count in grouped}
     daily = [(day, counts.get((day.isoformat(), True), 0), counts.get((day.isoformat(), False), 0))
              for day in days]
-    return render_template("dashboard/reports.html", start=start, end=end, daily=daily,
+    return dict(start=start, end=end, daily=daily,
                            csv_limit=CSV_ROW_LIMIT,
                            total=total, successful=successful, failed=failed,
                            unique_ips=unique_ips, top_ips=top_ips, top_users=top_users)
@@ -598,7 +624,13 @@ def ai_model():
                     "error": "Son giriş olayı için tahmin açıklaması hesaplanamadı.",
                 }
 
-    return render_template("dashboard/ai_model.html", model_available=available,
+    from pathlib import Path
+    report = Path(current_app.root_path).parent / "experiments/authshield_lab_training/comparison.csv"
+    lab = []
+    if report.is_file():
+        with report.open(encoding="utf-8-sig") as f:
+            lab = list(csv.DictReader(f))
+    return render_template("dashboard/ai_model.html", model_available=available, lab=lab,
                            features=FEATURE_NAMES, feature_labels=FEATURE_LABELS,
                            evaluation=evaluation,
                            evaluation_error=evaluation_error,

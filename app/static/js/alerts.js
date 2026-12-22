@@ -2,15 +2,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const unresolved = document.getElementById('unresolvedAlertCount');
   const badge = document.querySelector('.sidebar-alert-wrap');
   const formatCount = value => {
-    unresolved.textContent = value > 99 ? '99+' : String(value);
-    unresolved.hidden = value === 0;
+    unresolved.textContent = String(value);
+    document.getElementById('alert-open').textContent = value - Number(document.getElementById('alert-investigating').textContent);
   };
   async function refreshUnresolved() {
     try {
       const response = await fetch(badge.dataset.summaryUrl, { cache: 'no-store', headers: { Accept: 'application/json' } });
       if (!response.ok) return;
       const data = await response.json();
-      if (Number.isInteger(data.unresolved) && data.unresolved >= 0) formatCount(data.unresolved);
+      for (const [key,value] of Object.entries(data)) {
+        const counter = document.getElementById('alert-' + key);
+        if (counter) counter.textContent = value;
+      }
+      if (Number.isInteger(data.unresolved)) formatCount(data.unresolved);
     } catch (_) { /* Keep the last server-rendered count while temporarily offline. */ }
   }
   const unresolvedTimer = setInterval(refreshUnresolved, 12000);
@@ -54,7 +58,8 @@ document.addEventListener('DOMContentLoaded', () => {
         badge.textContent = statusLabels[result.status];
         badge.className = `badge ${statusClasses[result.status]}`;
         for (const [key, value] of Object.entries(result.summary)) {
-          document.getElementById('alert-' + key).textContent = value;
+          const counter = document.getElementById('alert-' + key);
+          if (counter) counter.textContent = value;
         }
         if (Number.isInteger(result.summary.unresolved)) formatCount(result.summary.unresolved);
         const statusFilter = document.getElementById('alertFilters').dataset.statusFilter;
@@ -63,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
           url.searchParams.delete('page');
           window.location.assign(url);
         }
+        cell.querySelector('details').open = false;
         feedback.textContent = 'Durum güncellendi.';
       } catch (error) {
         select.value = previousStatus;

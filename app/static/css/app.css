@@ -115,3 +115,22 @@ button:not(:disabled) { cursor: pointer; }
   .xai-row { grid-template-columns: minmax(0, 1fr) 58px; }
   .xai-track { grid-column: 1 / -1; grid-row: 2; }
 }
+
+.nav-item .sidebar-alert-wrap{margin-left:auto;position:static;display:flex;width:auto;height:auto}
+.nav-item .sidebar-alert-badge{transform:none;color:#fff;width:auto;min-width:24px;background:#ac344b}
+.nav-item .sidebar-alert-badge:empty{display:none}
+.alarm-view .soc-metrics{grid-template-columns:repeat(auto-fit,minmax(154px,1fr))}
+.alarm-view .metric-card{min-height:92px;padding:14px}
+.alarm-view .alert-row td{vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.alarm-view .alert-detail-trigger{cursor:pointer;line-height:1.5}
+.alarm-view .alert-detail-trigger:before{content:'＋ ';color:var(--accent)}
+.alarm-view .alert-detail-trigger[aria-expanded=true]:before{content:'− '}
+.alarm-view .edit-status{display:inline-block;margin-left:10px;color:var(--accent)}
+.alarm-view summary,.soc-controls button{cursor:pointer}
+.alarm-view .alert-status-cell{min-width:205px}
+.alarm-view .alert-feedback:empty{display:none}
+.alarm-view .alert-status-controls{display:flex;gap:6px;margin-top:8px}
+.alarm-view .alert-status-select{color:var(--text);background:var(--sidebar)}
+.alarm-view .alert-row:hover{background:rgba(8,123,255,.06)}
+.lab-info{color:var(--muted);font-size:14px;line-height:1.55;padding:0 18px}
+.sidebar{overflow-y:auto}

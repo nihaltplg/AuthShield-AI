@@ -7,3 +7,5 @@ pytest==9.2.0
 email-validator==2.4.0
 scikit-learn==1.7.2
 shap>=0.46,<0.55
+
+reportlab>=4.2,<6

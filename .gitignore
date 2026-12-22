@@ -34,6 +34,7 @@ instance/
 *.pt
 *.pth
 *.safetensors
+*.pyc 
 data/raw/
 # Presentation files are kept out of the source upload for now.
 /AuthShield_Sunum*.pptx

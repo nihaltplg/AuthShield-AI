@@ -6,12 +6,10 @@
     <a class="nav-item {% if request.endpoint == 'dashboard.overview' %}active{% endif %}" href="{{ url_for('dashboard.overview') }}"><span>▦</span>Genel Bakış</a>
     <a class="nav-item {% if request.endpoint == 'dashboard.live_events' %}active{% endif %}" href="{{ url_for('dashboard.live_events') }}"><span>◉</span>Canlı Olaylar</a>
     <a class="nav-item {% if request.endpoint == 'dashboard.integrations' %}active{% endif %}" href="{{ url_for('dashboard.integrations') }}"><span>⌁</span>Entegrasyonlar</a>
-    {% if request.endpoint == 'dashboard.alerts' %}
-    <div class="sidebar-alert-wrap" data-summary-url="{{ url_for('dashboard.alert_summary') }}">
-      <span class="sidebar-alert-badge" id="unresolvedAlertCount" role="status" aria-label="Çözülmemiş alarm sayısı" {% if summary.unresolved == 0 %}hidden{% endif %}>{{ '99+' if summary.unresolved > 99 else summary.unresolved }}</span>
-    </div>
-    {% endif %}
-    <a class="nav-item {% if request.endpoint == 'dashboard.alerts' %}active{% endif %}" href="{{ url_for('dashboard.alerts') }}"><span>△</span>Alarmlar</a>
+    {% set pending = summary.unresolved if request.endpoint == 'dashboard.alerts' else unresolved_count() if unresolved_count is defined else 0 %}
+    <a class="nav-item {% if request.endpoint == 'dashboard.alerts' %}active{% endif %}" href="{{ url_for('dashboard.alerts') }}"><span>△</span>Alarmlar
+      <span class="sidebar-alert-wrap" data-summary-url="{{ url_for('dashboard.alert_summary') }}"><span class="sidebar-alert-badge" id="unresolvedAlertCount" role="status" aria-label="Çözülmemiş alarm sayısı" title="Açık ve incelenen alarmlar">{{ pending }}</span></span>
+    </a>
     <a class="nav-item {% if request.endpoint in ('dashboard.reports', 'dashboard.export_report') %}active{% endif %}" href="{{ url_for('dashboard.reports') }}"><span>▥</span>Analiz ve Raporlar</a>
     <a class="nav-item {% if request.endpoint == 'dashboard.ip_management' %}active{% endif %}" href="{{ url_for('dashboard.ip_management') }}"><span>◎</span>IP Yönetimi</a>
     <a class="nav-item {% if request.endpoint == 'dashboard.detection_rules' %}active{% endif %}" href="{{ url_for('dashboard.detection_rules') }}"><span>⚙</span>Kurallar</a>

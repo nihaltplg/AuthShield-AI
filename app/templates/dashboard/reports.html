@@ -11,8 +11,9 @@
       <label>Başlangıç<input class="form-control" type="date" name="from" value="{{ start.isoformat() }}" required></label>
       <label>Bitiş<input class="form-control" type="date" name="to" value="{{ end.isoformat() }}" required></label>
       <button class="btn-primary">Raporu göster</button>
-      <a class="btn-secondary" href="{{ url_for('dashboard.export_report', **{'from': start.isoformat(), 'to': end.isoformat()}) }}">CSV indir</a>
-    </form>
+      <button class="btn-secondary" formaction="{{ url_for('dashboard.export_pdf') }}">PDF indir</button>
+      <button class="btn-secondary" formaction="{{ url_for('dashboard.export_report') }}">CSV indir</button>
+    </form><p class="muted">PDF günlük özeti ve en çok hata görülen kaynakları, CSV tek tek giriş kayıtlarını içerir. CSV sınırı {{ csv_limit }} kayıttır.</p>
     {% if total > csv_limit %}
       <p class="flash warning" role="status">CSV sınırı aşıldı. Dosya ilk {{ csv_limit }} olayı içerir. Tüm kayıtları almak için aralığı daraltın.</p>
     {% endif %}

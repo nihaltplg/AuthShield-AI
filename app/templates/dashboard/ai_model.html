@@ -5,15 +5,30 @@
 <div class="app-shell">{% include '_sidebar.html' %}<main class="main-content">{% set page_title = "Yapay Zekâ Modeli" %}
 {% include "_header.html" %}
 <section class="page-body soc-stack">
+  {% if lab %}
+  <article class="card table-card">
+    <div class="card-heading"><h2>Laboratuvar deneyinde model karşılaştırması</h2></div>
+    <p class="lab-info">3.500 kontrollü girişin 700’ü test için ayrıldı. Modeller normal giriş, kaba kuvvet ve parola püskürtme senaryolarını sınıflandırdı.</p>
+    <div class="table-wrap"><table><thead><tr><th>Algoritma</th><th title="Accuracy">Doğruluk</th><th>Makro F1</th><th>Dengeli doğruluk</th></tr></thead>
+    <tbody>{% for row in lab %}<tr><td>{{ row.algorithm }}</td>{% for key in ['accuracy','macro_f1','balanced_accuracy'] %}
+    <td>%{{ ('%.2f'|format(row[key]|float * 100)).replace('.', ',') }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    <p class="lab-info">Makro F1 her sınıfa eşit ağırlık verir. Random Forest ve Gradient Boosting bu ölçütte aynı sonucu aldı.</p>
+  </article>
+  {% endif %}
+  <article class="card soc-panel"><h2>Uygulamadaki model</h2>
+  {% if not model_available %}<p class="muted">Model bulunamadı veya bu ortamda yüklenemedi. Kural tabanlı alarm takibi devam ediyor.</p>{% else %}
   <div class="metrics-grid soc-metrics">
     {{ metric('Random Forest', 'Hazır' if model_available else 'Model bulunamadı', '◎', 'success' if model_available else 'warning') }}
     {{ metric('Karar ağacı', model_metadata.tree_count or '—', '⌁') }}
     {{ metric('Eğitim örneği', model_metadata.training_samples or '—', '≡') }}
     {{ metric('Sınıf', model_metadata.class_count or '—', '◇') }}
   </div>
+  {% endif %}</article>
+  {% if model_available %}
+  <details class="card soc-panel model-detail"><summary>Sentetik test sonuçları ve model açıklamaları</summary>
   <article class="card soc-panel synthetic-evaluation">
     <h2>Model değerlendirmesi</h2>
-    <p class="data-source-label">LAB TESTİ · Operasyonel girişlerden ayrı etiketli sentetik veri{% if evaluation %} · {{ evaluation.samples }} örnek{% endif %}</p>
+    <p class="data-source-label">Etiketli sentetik veri{% if evaluation %} · {{ evaluation.samples }} örnek{% endif %}</p>
     <div class="metrics-grid soc-metrics">
       {% for label, key in [('Accuracy', 'accuracy'), ('Precision', 'precision'), ('Recall', 'recall'), ('F1 Score', 'f1'), ('Yanlış pozitif oranı', 'false_positive_rate'), ('Yanlış negatif oranı', 'false_negative_rate')] %}
         {{ metric(label, '%.4f'|format(evaluation[key]) if evaluation and key in evaluation else '—', '%') }}
@@ -47,7 +62,7 @@
       {% if latest_prediction %}
         {% if latest_prediction.error %}<p class="xai-message" role="status">{{ latest_prediction.error }}</p>
         {% else %}
-          <p class="data-source-label operational-label">GERÇEK OPERASYONEL OLAY · {{ latest_prediction.timestamp }} · İstanbul saati</p>
+          <p class="data-source-label operational-label">SON GİRİŞ · {{ latest_prediction.timestamp }} · İstanbul saati</p>
           <div class="xai-prediction"><strong>{{ 'Brute force şüphesi' if latest_prediction.class == 'brute_force' else 'Normal davranış' }}</strong><span>{{ '%.1f'|format(latest_prediction.probability * 100) }}% model olasılığı</span></div>
           {% if latest_prediction.risk_score is not none %}
             <p>İlişkili alarmın hibrit risk puanı <strong>{{ latest_prediction.risk_score }}/100</strong></p>
@@ -65,6 +80,7 @@
     </article>
 
   </div>
+  </details>{% endif %}
   <details class="card soc-panel model-detail">
     <summary>Model girdileri</summary>
     <ul class="feature-list">{% for feature in features %}<li>{{ feature_labels.get(feature, feature) }}</li>{% endfor %}</ul>
