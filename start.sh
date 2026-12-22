@@ -19,5 +19,15 @@ pids+=("$!")
 ./start-local.sh demo &
 pids+=("$!")
 
-# If either process exits, shut down its companion and return the exit status.
-wait -n "${pids[@]}"
+# Keep the surviving service running if its companion exits; Ctrl+C/termination
+# still reaches cleanup and stops both children.
+status=0
+for pid in "${pids[@]}"; do
+  if wait "$pid"; then
+    :
+  else
+    status=$?
+    printf 'A service exited with status %s; waiting for its companion.\n' "$status" >&2
+  fi
+done
+exit "$status"

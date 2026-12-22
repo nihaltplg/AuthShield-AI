@@ -11,9 +11,9 @@
     {{ metric('Eğitim örneği', model_metadata.training_samples or '—', '≡') }}
     {{ metric('Sınıf', model_metadata.class_count or '—', '◇') }}
   </div>
-  <article class="card soc-panel">
+  <article class="card soc-panel synthetic-evaluation">
     <h2>Model değerlendirmesi</h2>
-    <p class="muted">Etiketli sentetik test verisi{% if evaluation %} · {{ evaluation.samples }} örnek{% endif %}</p>
+    <p class="data-source-label">LAB TESTİ · Operasyonel girişlerden ayrı etiketli sentetik veri{% if evaluation %} · {{ evaluation.samples }} örnek{% endif %}</p>
     <div class="metrics-grid soc-metrics">
       {% for label, key in [('Accuracy', 'accuracy'), ('Precision', 'precision'), ('Recall', 'recall'), ('F1 Score', 'f1'), ('Yanlış pozitif oranı', 'false_positive_rate'), ('Yanlış negatif oranı', 'false_negative_rate')] %}
         {{ metric(label, '%.4f'|format(evaluation[key]) if evaluation and key in evaluation else '—', '%') }}
@@ -42,12 +42,12 @@
     {% else %}<p class="xai-message" role="status">{{ global_explanation.message }}</p>{% endif %}
   </article>
 
-    <article class="card soc-panel xai-section">
+    <article class="card soc-panel operational-prediction xai-section">
       <div class="card-heading"><div><span>TEK TAHMİNİN AÇIKLAMASI</span><h2>Kuruluşunuzdaki son giriş olayı</h2></div></div>
       {% if latest_prediction %}
         {% if latest_prediction.error %}<p class="xai-message" role="status">{{ latest_prediction.error }}</p>
         {% else %}
-          <p class="muted">{{ latest_prediction.timestamp }} · İstanbul saati</p>
+          <p class="data-source-label operational-label">GERÇEK OPERASYONEL OLAY · {{ latest_prediction.timestamp }} · İstanbul saati</p>
           <div class="xai-prediction"><strong>{{ 'Brute force şüphesi' if latest_prediction.class == 'brute_force' else 'Normal davranış' }}</strong><span>{{ '%.1f'|format(latest_prediction.probability * 100) }}% model olasılığı</span></div>
           {% if latest_prediction.risk_score is not none %}
             <p>İlişkili alarmın hibrit risk puanı <strong>{{ latest_prediction.risk_score }}/100</strong></p>

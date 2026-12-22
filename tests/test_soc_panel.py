@@ -60,7 +60,7 @@ def test_alert_filters_apply_together_and_summary_is_company_scoped(app):
     assert b"Critical alert" not in client.get("/alerts?search=unmatched").data
     assert b"Critical alert" in client.get("/alerts?search=192.0.2.10").data
     result = client.patch(f"/api/alerts/{own}/status", json={"status": "investigating"})
-    assert result.json["summary"] == {"total": 2, "critical": 1, "investigating": 1, "resolved": 1}
+    assert result.json["summary"] == {"total": 2, "unresolved": 1, "critical": 1, "investigating": 1, "resolved": 1}
 
 
 def test_report_uses_istanbul_midnight_and_discloses_truncation(client, monkeypatch):

@@ -42,6 +42,31 @@ def test_admin_can_open_alerts_for_their_company(client, app):
 
     assert response.status_code == 200
     assert b"Own company alert" in response.data
+    assert b'id="unresolvedAlertCount"' in response.data
+    assert b">1</span>" in response.data
+
+
+def test_unresolved_alert_summary_is_company_scoped_and_ignores_filters(client, app):
+    register(client)
+    login(client)
+    integrate(client, "Company site")
+    own = _add_alert(app, "A Şirketi", "Company site", "Own open")
+    other = app.test_client()
+    register(other, "Other company", "otheradmin", "other@example.com")
+    login(other, "otheradmin")
+    integrate(other, "Other site")
+    _add_alert(app, "Other company", "Other site", "Foreign open")
+    with app.app_context():
+        db.session.get(Alert, own).status = "resolved"
+        db.session.commit()
+    response = client.get("/api/alerts/summary")
+    assert response.status_code == 200
+    assert response.json["unresolved"] == 0
+    assert response.cache_control.no_store
+
+
+def test_unresolved_summary_requires_admin(client):
+    assert client.get("/api/alerts/summary").status_code == 401
 
 
 def test_alert_list_hides_other_companies_alerts(app):

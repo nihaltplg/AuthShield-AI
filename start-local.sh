@@ -22,19 +22,23 @@ fi
 
 case "${1:-}" in
   authshield)
-    set -a
-    source ./.env.team-test
-    source ./.env.team-model
-    set +a
-    test -f instance/team-test.sqlite3
-    export DATABASE_URL="sqlite:///$PWD/instance/team-test.sqlite3"
+    export DATABASE_URL="sqlite:///$PWD/instance/authshield.db"
     exec .venv/bin/python run.py
     ;;
   demo)
+    if [[ ! -f ./.env.team-local-demo ]]; then
+      printf 'Missing .env.team-local-demo; run .venv/bin/python prepare_demo_env.py first.\n' >&2
+      exit 1
+    fi
     set -a
     source ./.env.team-local-demo
     set +a
     export PYTHON_DOTENV_DISABLED=1
+    : "${DEMO_SECRET_KEY:?Missing DEMO_SECRET_KEY in .env.team-local-demo}"
+    : "${DEMO_USERNAME:?Missing DEMO_USERNAME in .env.team-local-demo}"
+    : "${DEMO_PASSWORD:?Missing DEMO_PASSWORD in .env.team-local-demo}"
+    : "${AUTHSHIELD_API_KEY:?Missing AUTHSHIELD_API_KEY in .env.team-local-demo}"
+    : "${AUTHSHIELD_ENDPOINT:?Missing AUTHSHIELD_ENDPOINT in .env.team-local-demo}"
     export AUTHSHIELD_ENDPOINT="http://127.0.0.1:${AUTHSHIELD_PORT:-5001}/api/v1/events/login"
     exec .venv/bin/python -m demo_app
     ;;

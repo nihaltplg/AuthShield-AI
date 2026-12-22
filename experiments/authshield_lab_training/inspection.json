@@ -1,0 +1,23 @@
+{
+  "raw_rows": 3500,
+  "feature_rows": 3500,
+  "ledger_rows": 3500,
+  "event_id_duplicates": 0,
+  "unmatched_ids": 0,
+  "feature_count": 24,
+  "session_count": 100,
+  "scenario_counts": {
+    "normal": 2000,
+    "brute_force": 1000,
+    "password_spraying": 500
+  },
+  "raw_label_counts": {
+    "normal": 2000,
+    "brute_force": 1500
+  },
+  "split_session_counts": {
+    "train": 60,
+    "validation": 20,
+    "test": 20
+  }
+}

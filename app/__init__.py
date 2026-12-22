@@ -1,6 +1,7 @@
 import hmac
 import os
 import sqlite3
+import secrets
 from urllib.parse import urlsplit
 
 from sqlalchemy import event, inspect
@@ -13,6 +14,26 @@ from flask_wtf import CSRFProtect
 from dotenv import load_dotenv
 
 load_dotenv()
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+INSTANCE_DIR = os.path.join(PROJECT_ROOT, "instance")
+
+
+def persistent_secret_key():
+    configured = os.getenv("SECRET_KEY")
+    if configured:
+        return configured
+    os.makedirs(INSTANCE_DIR, mode=0o700, exist_ok=True)
+    path = os.path.join(INSTANCE_DIR, "authshield.secret")
+    try:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        with open(path, "r", encoding="ascii") as secret_file:
+            return secret_file.read().strip()
+    value = secrets.token_urlsafe(48)
+    with os.fdopen(descriptor, "w", encoding="ascii") as secret_file:
+        secret_file.write(value + "\n")
+    return value
 
 db = SQLAlchemy()
 csrf = CSRFProtect()
@@ -32,13 +53,13 @@ def create_app(config=None):
     app = Flask(__name__)
     production = os.getenv("APP_ENV", "development").lower() == "production"
     app.config.from_mapping(
-        SECRET_KEY=os.getenv("SECRET_KEY"),
+        SECRET_KEY=persistent_secret_key(),
         SESSION_COOKIE_NAME="authshield_session",
         AUTHSHIELD_PUBLIC_API_URL=os.getenv("AUTHSHIELD_PUBLIC_API_URL"),
         SESSION_COOKIE_SECURE=production,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
-        SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///authshield.db"),
+        SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL", "sqlite:///" + os.path.join(INSTANCE_DIR, "authshield.db")),
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         WTF_CSRF_ENABLED=True,
     )

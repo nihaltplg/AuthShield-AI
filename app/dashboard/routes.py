@@ -185,10 +185,19 @@ def organization_alerts_query():
 def alert_counts(query):
     return dict(query.with_entities(
         func.count(Alert.id).label("total"),
+        func.count().filter(Alert.status != "resolved").label("unresolved"),
         func.count().filter(Alert.severity == "critical").label("critical"),
         func.count().filter(Alert.status == "investigating").label("investigating"),
         func.count().filter(Alert.status == "resolved").label("resolved"),
     ).one()._mapping)
+
+
+@dashboard_bp.get("/api/alerts/summary")
+@organization_admin_required
+def alert_summary():
+    response = jsonify(alert_counts(organization_alerts_query()))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @dashboard_bp.get("/alerts")

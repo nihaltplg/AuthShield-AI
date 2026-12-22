@@ -37,9 +37,8 @@
       <tbody>
       {% for alert in pagination.items %}
         <tr class="alert-row" data-alert-id="{{ alert.id }}">
-          <td><details class="alert-detail">
-            <summary>{{ alert.title }}</summary>
-            <div class="alert-detail-body">
+          <td><button class="alert-detail-trigger" type="button" aria-expanded="false" aria-controls="alert-detail-{{ alert.id }}">{{ alert.title }}</button>
+            <div class="alert-detail-body" id="alert-detail-{{ alert.id }}" hidden>
               {% if audit.get(alert.id) %}
               {% set change, administrator = audit[alert.id] %}
               <p>Son durum değişikliği · {{ status_labels[change.old_status] }} → {{ status_labels[change.new_status] }} · {{ administrator or 'Silinmiş hesap' }} · {{ change.changed_at|trdatetime }}</p>
@@ -53,7 +52,7 @@
                 {% if alert.ml_probability is not none %}<div><dt>Model olasılığı ({{ {'brute_force': 'brute force', 'normal': 'normal'}.get(alert.ml_class, 'eski kayıt') }})</dt><dd>{{ '%.1f'|format(alert.ml_probability * 100) }}%</dd></div>{% endif %}
               </dl>
             </div>
-          </details></td>
+          </td>
           <td>{{ alert.source_ip or ('Birden çok IP' if alert.distinct_ips and alert.distinct_ips > 1 else 'Kullanıcı kapsamı') }}</td>
           <td>{{ alert.username or '—' }}</td>
           <td><span class="badge {{ severity_classes.get(alert.severity, 'badge-warning') }}">{{ alert.risk_score }}/100 · {{ severity_labels.get(alert.severity, alert.severity) }}</span></td>
